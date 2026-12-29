@@ -1,0 +1,21 @@
+name: build
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet publish VaultLock/VaultLock.csproj -c Release -o dist
+      - name: Self-test
+        shell: pwsh
+        run: |
+          $p = Start-Process dist/VaultLock.exe -ArgumentList '--self-test','report.txt' -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Self-test timed out' }
+          Get-Content report.txt
+          if ($p.ExitCode -ne 0) { throw "Self-test failed ($($p.ExitCode))" }
